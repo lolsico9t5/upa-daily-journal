@@ -105,6 +105,11 @@ export type Supplement = {
   retired: string | null;
   taken: string[];
 };
+export type MoodEntry = {
+ id: string;
+ date: string;
+ mood: "Happy" | "Good" | "Neutral" | "Sad" | "Stressed";
+};
 export const waterTotal = (j: Journal, day: string) =>
   (j.water ?? []).reduce(
     (sum, entry) => (entry.date === day ? sum + entry.ml : sum),
@@ -116,6 +121,7 @@ export const supplementOn = (item: Supplement, day: string) =>
 
 export type Journal = {
   water?: WaterEntry[];
+  moods?: MoodEntry[];
   supplements?: Supplement[];
   walks?: Walk[];
   tasks: Task[];
@@ -136,6 +142,7 @@ export type Journal = {
 };
 export const blank = (): Journal => ({
   water: [],
+  moods: [],
   supplements: [],
   tasks: [],
   checks: [],

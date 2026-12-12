@@ -1,5 +1,15 @@
 "use client";
 import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { getWellnessScore } from "@/lib/wellness";
+import WaterGarden
+from "@/components/water-garden";
+import Achievements
+from "@/components/achievements";
+import MoodTracker from "@/components/mood-tracker";
+import MoodHistory
+from "@/components/mood-history";
+import WellnessAnalysis
+from "@/components/wellness-analysis";
 import {
   Droplets,
   Bell,
@@ -50,6 +60,7 @@ import { Wordmark, ThemeSwitch } from "@/components/identity";
 import { AccountLink } from "@/components/account-link";
 import { Welcome } from "@/components/welcome";
 import { Trends } from "@/components/trends";
+import WellnessTree from "@/components/wellness-tree";
 import { useWalking, Walking } from "@/components/walking";
 import { useJournal } from "@/components/use-journal";
 import { WaterLog, SupplementList } from "@/components/daily-care";
@@ -77,7 +88,7 @@ const pageNames: Record<Page, string> = {
   Habits: "Habits",
   Gym: "Workouts",
   Food: "Meals",
-  Progress: "Heatmaps",
+  Progress: "Progress",
   Steps: "Steps",
   Water: "Water",
   Settings: "Settings",
@@ -164,7 +175,7 @@ export default function App() {
   const menuPanel = useRef<HTMLElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const tracker = useWalking();
-  const [welcome, setWelcome] = useState<boolean | null>(null);
+  const [welcome, setWelcome] = useState<boolean | null>(false);
   const reminder = useWaterReminder(
     welcome === false &&
       vaultState === "open" &&
@@ -172,6 +183,27 @@ export default function App() {
   );
   const [gymSupplements, setGymSupplements] = useState(false);
   const today = dateKey();
+  const todayMood =
+  (j.moods ?? [])
+    .find(m => m.date === day)
+    ?.mood ?? "Neutral";
+  const wellnessScore = getWellnessScore(j, day);
+  const todaySteps =
+  (j.walks ?? [])
+    .filter(w => w.date === day)
+    .reduce((n,w)=>n+w.count,0);
+
+const todayWorkouts =
+  j.workouts.filter(
+    w =>
+      w.date === day &&
+      w.status === "complete"
+  ).length;
+
+const todayHabits =
+  j.ticks.filter(
+    t => t.date === day
+  ).length;
   useEffect(() => {
     setDay(dateKey());
     function location() {
@@ -308,6 +340,26 @@ export default function App() {
       setMsg(message);
     }
   }
+  function saveMood(mood: string) {
+  const moods = j.moods ?? [];
+  void save(
+    {
+      ...j,
+      moods: [
+        ...moods.filter(
+          m => m.date !== day
+        ),
+        {
+          id: id(),
+          date: day,
+          mood,
+        },
+      ],
+    },
+    "Mood saved",
+    false
+  );
+}
   async function logGlass(date: string) {
     if (date > dateKey()) return false;
     const now = new Date();
@@ -883,45 +935,10 @@ export default function App() {
                     {dateBand}
                     <div className="todayFocus">
                       <div className="firstList">{checklist(false)}</div>
-                      <div className="dailyStats" aria-label="Daily totals">
-                        <button onClick={() => nav("Checklist")}>
-                          <span>Checklist</span>
-                          <b>
-                            {finished}
-                            <small> / {tasks.length + habits.length}</small>
-                          </b>
-                        </button>
-                        <button onClick={() => nav("Gym")}>
-                          <span>Workouts</span>
-                          <b>
-                            {work.filter((w) => w.status === "complete").length}
-                          </b>
-                        </button>
-                        <button onClick={() => nav("Water")}>
-                          <span>Water</span>
-                          <b>
-                            {waterTotal(j, day).toLocaleString()}
-                            <small> mL</small>
-                          </b>
-                        </button>
-                        <button
-                          aria-label="Open step tracker"
-                          onClick={() => nav("Steps")}
-                        >
-                          <span>Steps</span>
-                          <b>
-                            {tracker.running
-                              ? "Counting"
-                              : (j.walks ?? [])
-                                  .filter((w) => w.date === day)
-                                  .reduce((n, w) => n + w.count, 0)
-                                  .toLocaleString()}
-                          </b>
-                        </button>
-                      </div>
                     </div>
-                    <div className="dashboardGrid">
+                    <div className="dashboardGrid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
                       <div className="stack">
+
                         <section className="logPanel waterQuick">
                           <h2>
                             <Droplets size={19} />
@@ -953,8 +970,28 @@ export default function App() {
                           save={commit}
                           onOpen={openSupplements}
                         />
-                      </div>
-                      <div className="stack">
+                        <WellnessTree
+                          score={wellnessScore}
+                        />
+                        <WaterGarden
+                           water={waterTotal(j, day)}
+                        />
+                        <Achievements
+                           score={wellnessScore}
+                           water={waterTotal(j, day)}
+                        />
+                        <MoodTracker
+                          mood={todayMood}
+                          saveMood={saveMood}
+                        />
+                        <WellnessAnalysis
+                          score={wellnessScore}
+                          water={waterTotal(j, day)}
+                          steps={todaySteps}
+                          workouts={todayWorkouts}
+                          habits={todayHabits}
+                        />
+                      
                         <Panel
                           title="Workouts"
                           action={
@@ -1542,6 +1579,52 @@ export default function App() {
                     }
                   />
                   <Trends j={j} day={day} openDay={openDay} />
+                  <Panel title="Wellness Score">
+                    <div className="metrics">
+                      <span>
+                        Today's Score
+                          <b>{wellnessScore}/100</b>
+                      </span>
+                    </div>
+                  </Panel>
+                  <Panel title="Mood Summary">
+                  <p>
+                   Total Mood Entries:
+                  <b>
+                   {" "}
+                   {(j.moods ?? []).length}
+                  </b>
+                  </p>
+
+                  <p>
+                  Happy Days:
+                  <b>
+                   {" "}
+                   {
+                   (j.moods ?? [])
+                    .filter(
+                    m => m.mood==="Happy"
+                    ).length
+                   }
+                  </b>
+                  </p>
+
+                  <p>
+                  Stress Days:
+                  <b>
+                   {" "}
+                   {
+                    (j.moods ?? [])
+                    .filter(
+                    m => m.mood==="Stressed"
+                    ).length
+                   }
+                 </b>
+                 </p>
+                </Panel>
+                  <MoodHistory
+                   moods={j.moods ?? []}
+                  />
                   <Panel
                     title="Activity summary"
                     action={
@@ -1965,6 +2048,7 @@ export default function App() {
                               ? "Scheduled"
                               : "Missed"
                     : "";
+                  
                   return (
                     <section key={c}>
                       <h3>

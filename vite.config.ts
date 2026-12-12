@@ -45,9 +45,12 @@ export default defineConfig(async ({ command }) => {
 
   return {
     server: {
-      ...(managedLinux
-        ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
-        : {}),
+      // Allow the current HTTPS Cloudflare Quick Tunnel during phone testing.
+      allowedHosts: [
+        ".trycloudflare.com",
+        "terminal.local",
+      ],
+      ...(managedLinux ? { host: "0.0.0.0" } : {}),
       ...(isCodexSeatbeltSandbox
         ? { watch: { useFsEvents: false, usePolling: true } }
         : {}),

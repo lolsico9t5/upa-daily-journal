@@ -84,7 +84,11 @@ export function useJournal() {
   async function load() {
     try {
       if (!vaultSupported())
-        throw Error("This browser cannot encrypt your journal.");
+        throw Error(
+          window.isSecureContext
+            ? "This browser does not provide the Web Crypto API required to encrypt your journal."
+            : "Journal encryption requires a secure connection. Open UPA over HTTPS (or localhost on this same device); a local network address such as 192.168.x.x over HTTP cannot securely encrypt your journal.",
+        );
       const r = await fetch("/api/journal", { cache: "no-store" });
       if (!r.ok) throw Error();
       const data = (await r.json()) as {
